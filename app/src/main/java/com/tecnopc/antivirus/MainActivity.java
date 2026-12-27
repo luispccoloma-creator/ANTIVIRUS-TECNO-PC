@@ -11,55 +11,85 @@ import android.widget.*;
 public class MainActivity extends Activity {
     private static final int VERDE = Color.rgb(57, 255, 20);
     private Actualizador actualizador;
+    private Motor motor;
 
     @Override
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
         actualizador = new Actualizador(this);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(3, 10, 5));
-        scroll.setFitsSystemWindows(true);
-        LinearLayout caja = new LinearLayout(this);
-        caja.setOrientation(LinearLayout.VERTICAL);
-        caja.setGravity(Gravity.CENTER_HORIZONTAL);
-        caja.setPadding(dp(24), dp(32), dp(24), dp(32));
-        scroll.addView(caja);
+        LinearLayout raiz = columna();
+        raiz.setBackgroundColor(Color.rgb(3, 10, 5));
+        raiz.setFitsSystemWindows(true);
+        raiz.setPadding(dp(12), dp(20), dp(12), dp(12));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.icono);
-        caja.addView(logo, new LinearLayout.LayoutParams(dp(160), dp(160)));
+        raiz.addView(logo, new LinearLayout.LayoutParams(dp(110), dp(110)));
+        raiz.addView(texto("ANTIVIRUS\nTECNO PC", 26));
 
-        TextView titulo = new TextView(this);
-        titulo.setText("ANTIVIRUS\nTECNO PC");
-        titulo.setTextColor(VERDE);
-        titulo.setTextSize(30);
-        titulo.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        titulo.setGravity(Gravity.CENTER);
-        titulo.setPadding(0, dp(16), 0, dp(16));
-        caja.addView(titulo);
+        LinearLayout centro = columna();
+        centro.setGravity(Gravity.CENTER);
+        Button escanear = boton("ESCANEAR\nMÓVIL", 22, dp(100));
+        TextView avance = texto("Listo para escanear", 14);
+        centro.addView(escanear, new LinearLayout.LayoutParams(dp(200), dp(200)));
+        centro.addView(avance);
+        raiz.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        for (String nombre : new String[]{"Antivirus", "Firewall", "DNS seguro", "Actualizar"}) {
-            Button b = new Button(this);
-            b.setText(nombre);
-            b.setTextColor(VERDE);
-            b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            GradientDrawable fondo = new GradientDrawable();
-            fondo.setColor(Color.rgb(8, 28, 12));
-            fondo.setStroke(dp(2), VERDE);
-            fondo.setCornerRadius(dp(12));
-            b.setBackground(fondo);
+        motor = new Motor(this, escanear, avance);
+        escanear.setOnClickListener(v -> motor.escanear());
+
+        LinearLayout barra = new LinearLayout(this);
+        for (String nombre : new String[]{"Antivirus", "Firewall", "DNS", "Actualizar"}) {
+            Button b = boton(nombre, 11, dp(10));
+            b.setAllCaps(false);
+            b.setPadding(0, 0, 0, 0);
             b.setOnClickListener(v -> {
                 if (nombre.equals("Actualizar")) {
                     actualizador.buscar();
+                } else if (nombre.equals("Antivirus")) {
+                    motor.escanear();
                 } else {
                     Toast.makeText(this, nombre + ": próximamente", Toast.LENGTH_SHORT).show();
                 }
             });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(56));
-            p.topMargin = dp(12);
-            caja.addView(b, p);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
+            p.setMargins(dp(3), 0, dp(3), 0);
+            barra.addView(b, p);
         }
-        setContentView(scroll);
+        raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(raiz);
+    }
+
+    private LinearLayout columna() {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        return c;
+    }
+
+    private TextView texto(String contenido, int tamano) {
+        TextView t = new TextView(this);
+        t.setText(contenido);
+        t.setTextSize(tamano);
+        t.setTextColor(VERDE);
+        t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, dp(12), 0, 0);
+        return t;
+    }
+
+    private Button boton(String nombre, int tamano, int radio) {
+        Button b = new Button(this);
+        b.setText(nombre);
+        b.setTextSize(tamano);
+        b.setTextColor(VERDE);
+        b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        GradientDrawable fondo = new GradientDrawable();
+        fondo.setColor(Color.rgb(8, 28, 12));
+        fondo.setStroke(dp(2), VERDE);
+        fondo.setCornerRadius(radio);
+        b.setBackground(fondo);
+        return b;
     }
 
     @Override
