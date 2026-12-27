@@ -1,0 +1,31 @@
+name: Lista de virus
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * *'
+permissions:
+  contents: write
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Descargar huellas
+        env:
+          ABUSE_KEY: ${{ secrets.ABUSE_KEY }}
+        run: |
+          curl -sS --fail -H "Auth-Key: $ABUSE_KEY" \
+            -d "query=get_file_type&file_type=apk&limit=1000" \
+            https://mb-api.abuse.ch/api/v1/ -o datos.json
+          jq -e '.query_status == "ok"' datos.json
+          touch firmas.txt
+          jq -r '.data[].sha256_hash' datos.json | cat - firmas.txt | sort -u > nueva.txt
+          mv nueva.txt firmas.txt
+          wc -l firmas.txt
+      - name: Guardar lista
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add firmas.txt
+          git diff --cached --quiet || git commit -m "Actualizar lista de virus"
+          git push
