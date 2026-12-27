@@ -10,10 +10,12 @@ import android.widget.*;
 
 public class MainActivity extends Activity {
     private static final int VERDE = Color.rgb(57, 255, 20);
+    private Actualizador actualizador;
 
     @Override
     protected void onCreate(Bundle estado) {
         super.onCreate(estado);
+        actualizador = new Actualizador(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.rgb(3, 10, 5));
         scroll.setFitsSystemWindows(true);
@@ -46,13 +48,24 @@ public class MainActivity extends Activity {
             fondo.setStroke(dp(2), VERDE);
             fondo.setCornerRadius(dp(12));
             b.setBackground(fondo);
-            b.setOnClickListener(v -> Toast.makeText(this,
-                    nombre + ": próximamente", Toast.LENGTH_SHORT).show());
+            b.setOnClickListener(v -> {
+                if (nombre.equals("Actualizar")) {
+                    actualizador.buscar();
+                } else {
+                    Toast.makeText(this, nombre + ": próximamente", Toast.LENGTH_SHORT).show();
+                }
+            });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(56));
             p.topMargin = dp(12);
             caja.addView(b, p);
         }
         setContentView(scroll);
+    }
+
+    @Override
+    protected void onDestroy() {
+        actualizador.cerrar();
+        super.onDestroy();
     }
 
     private int dp(int v) {

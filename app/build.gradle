@@ -6,7 +6,21 @@ android {
         applicationId 'com.tecnopc.antivirus'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1'
+        def numero = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionCode numero
+        versionName "1.${numero}"
     }
+    signingConfigs {
+        firma {
+            if (System.getenv('FIRMA_RUTA')) {
+                storeFile file(System.getenv('FIRMA_RUTA'))
+                storeType 'PKCS12'
+                storePassword System.getenv('FIRMA_CLAVE')
+                keyAlias 'tecnopc'
+                keyPassword System.getenv('FIRMA_CLAVE')
+            }
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.firma } }
+    lint { checkReleaseBuilds false }
 }
