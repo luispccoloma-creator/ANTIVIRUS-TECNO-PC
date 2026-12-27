@@ -16,6 +16,11 @@ import javax.net.ssl.*;
 /** VPN local: solo recibe las consultas DNS y las envía cifradas (DoT) a Quad9. */
 public class DnsSeguro extends VpnService {
     static volatile boolean activo;
+    static final String[][] SERVIDORES = {
+            {"Quad9", "9.9.9.9", "dns.quad9.net"},
+            {"Cloudflare", "1.1.1.2", "security.cloudflare-dns.com"},
+            {"Google", "8.8.8.8", "dns.google"}};
+    private String[] servidor = SERVIDORES[0];
     static volatile boolean cortafuegos;
     private ParcelFileDescriptor tunel;
     private ExecutorService hilos;
@@ -34,6 +39,7 @@ public class DnsSeguro extends VpnService {
         datos.edit().putString("modo", modo).apply();
         parar();
         if ("FIREWALL".equals(modo)) return bloquear(datos);
+        servidor = SERVIDORES[datos.getInt("servidor", 0)];
         tunel = new Builder()
                 .setSession("DNS seguro TECNO PC")
                 .addAddress("10.111.222.1", 32)
@@ -129,9 +135,9 @@ public class DnsSeguro extends VpnService {
         SSLSocket s = conexion.get();
         if (s == null) {
             Socket base = new Socket();
-            base.connect(new InetSocketAddress("9.9.9.9", 853), 5000);
+            base.connect(new InetSocketAddress(servidor[1], 853), 5000);
             s = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
-                    .createSocket(base, "dns.quad9.net", 853, true);
+                    .createSocket(base, servidor[2], 853, true);
             SSLParameters p = s.getSSLParameters();
             p.setEndpointIdentificationAlgorithm("HTTPS");
             s.setSSLParameters(p);

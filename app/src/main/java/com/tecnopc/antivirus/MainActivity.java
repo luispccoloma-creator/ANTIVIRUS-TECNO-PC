@@ -43,15 +43,15 @@ public class MainActivity extends Activity {
         escanear.setOnClickListener(v -> motor.escanear());
 
         LinearLayout barra = new LinearLayout(this);
-        for (String nombre : new String[]{"Antivirus", "Firewall", "DNS", "Actualizar"}) {
+        for (String nombre : new String[]{"Dark web", "Firewall", "DNS", "Actualizar"}) {
             Button b = boton(nombre, 11, dp(10));
             b.setAllCaps(false);
             b.setPadding(0, 0, 0, 0);
             b.setOnClickListener(v -> {
                 if (nombre.equals("Actualizar")) {
                     actualizador.buscar();
-                } else if (nombre.equals("Antivirus")) {
-                    motor.escanear();
+                } else if (nombre.equals("Dark web")) {
+                    abrirTor();
                 } else if (nombre.equals("DNS")) {
                     cambiarDns();
                 } else if (nombre.equals("Firewall")) {
@@ -85,11 +85,77 @@ public class MainActivity extends Activity {
     }
 
     private void cambiarDns() {
-        if (DnsSeguro.activo) {
-            apagar();
-        } else {
-            pedirVpn("DNS");
+        android.content.SharedPreferences datos = getSharedPreferences("vpn", MODE_PRIVATE);
+        int actual = datos.getInt("servidor", 0);
+        String[] opciones = new String[5];
+        for (int i = 0; i < 3; i++) {
+            opciones[i] = DnsSeguro.SERVIDORES[i][0]
+                    + (DnsSeguro.activo && actual == i ? "  ✓" : "")
+                    + (i == 2 ? " (sin filtro de malware)" : "");
         }
+        opciones[3] = "Probar velocidad";
+        opciones[4] = "Apagar DNS";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("DNS seguro")
+                .setItems(opciones, (d, i) -> {
+                    if (i < 3) {
+                        datos.edit().putInt("servidor", i).apply();
+                        pedirVpn("DNS");
+                    } else if (i == 3) {
+                        probarVelocidad();
+                    } else if (DnsSeguro.activo) {
+                        apagar();
+                    }
+                })
+                .show();
+    }
+
+    private void probarVelocidad() {
+        Toast.makeText(this, "Probando...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            StringBuilder informe = new StringBuilder();
+            for (String[] servidor : DnsSeguro.SERVIDORES) {
+                long inicio = android.os.SystemClock.elapsedRealtime();
+                try (java.net.Socket s = new java.net.Socket()) {
+                    s.connect(new java.net.InetSocketAddress(servidor[1], 853), 4000);
+                    long ms = android.os.SystemClock.elapsedRealtime() - inicio;
+                    informe.append(servidor[0]).append(": ").append(ms).append(" ms\n");
+                } catch (java.io.IOException e) {
+                    informe.append(servidor[0]).append(": no responde\n");
+                }
+            }
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle("Menor número = responde antes")
+                        .setMessage(informe.toString())
+                        .setPositiveButton("Elegir DNS", (d, w) -> cambiarDns())
+                        .setNegativeButton("Cerrar", null)
+                        .show();
+            });
+        }).start();
+    }
+
+    private void abrirTor() {
+        android.content.Intent tor = getPackageManager()
+                .getLaunchIntentForPackage("org.torproject.torbrowser");
+        if (tor != null) {
+            startActivity(tor);
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Necesitas Tor Browser")
+                .setMessage("Se abrirá la página oficial del Proyecto Tor para descargarlo.")
+                .setPositiveButton("Abrir", (d, w) -> {
+                    try {
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://www.torproject.org/download/")));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        Toast.makeText(this, "No hay navegador", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Cerrar", null)
+                .show();
     }
 
     private void apagar() {
