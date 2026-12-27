@@ -1,7 +1,10 @@
 name: Crear APK
 on:
   push:
+    branches: [main]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -14,8 +17,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
-      - run: gradle assembleDebug
-      - uses: actions/upload-artifact@v6
-        with:
-          name: antivirus-tecno-pc
-          path: app/build/outputs/apk/debug/*.apk
+      - name: Firmar y compilar
+        env:
+          FIRMA_BASE64: ${{ secrets.FIRMA_BASE64 }}
+          FIRMA_CLAVE: ${{ secrets.FIRMA_CLAVE }}
+          FIRMA_RUTA: ${{ runner.temp }}/firma.p12
+        run: |
+          echo "$FIRMA_BASE64" | base64 -d > "$FIRMA_RUTA"
+          gradle assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk antivirus-tecno-pc.apk
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$GITHUB_RUN_NUMBER" antivirus-tecno-pc.apk --title "Versión 1.$GITHUB_RUN_NUMBER" --notes "Antivirus TECNO PC"
