@@ -16,6 +16,7 @@ import javax.net.ssl.*;
 /** VPN local: solo recibe las consultas DNS y las envía cifradas (DoT) a Quad9. */
 public class DnsSeguro extends VpnService {
     static volatile boolean activo;
+    static volatile boolean cortafuegos;
     private ParcelFileDescriptor tunel;
     private ExecutorService hilos;
     private final ThreadLocal<SSLSocket> conexion = new ThreadLocal<>();
@@ -27,7 +28,12 @@ public class DnsSeguro extends VpnService {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (tunel != null) return START_STICKY;
+        android.content.SharedPreferences datos = getSharedPreferences("vpn", MODE_PRIVATE);
+        String modo = i != null && i.getAction() != null ? i.getAction()
+                : datos.getString("modo", "DNS");
+        datos.edit().putString("modo", modo).apply();
+        parar();
+        if ("FIREWALL".equals(modo)) return bloquear(datos);
         tunel = new Builder()
                 .setSession("DNS seguro TECNO PC")
                 .addAddress("10.111.222.1", 32)
@@ -46,6 +52,33 @@ public class DnsSeguro extends VpnService {
         ParcelFileDescriptor actual = tunel;
         ExecutorService grupo = hilos;
         new Thread(() -> leer(actual, grupo)).start();
+        return START_STICKY;
+    }
+
+    private int bloquear(android.content.SharedPreferences datos) {
+        Builder b = new Builder()
+                .setSession("Firewall TECNO PC")
+                .addAddress("10.111.222.1", 32)
+                .addAddress("fd00:1:1::1", 128)
+                .addRoute("0.0.0.0", 0)
+                .addRoute("::", 0);
+        int total = 0;
+        for (String paquete : datos.getStringSet("bloqueadas",
+                java.util.Collections.<String>emptySet())) {
+            try {
+                b.addAllowedApplication(paquete);
+                total++;
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                // La app ya no está instalada
+            }
+        }
+        // Sin apps en la lista, la VPN cortaría a todas: no se enciende
+        if (total > 0) tunel = b.establish();
+        if (tunel == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        cortafuegos = true;
         return START_STICKY;
     }
 
@@ -130,6 +163,7 @@ public class DnsSeguro extends VpnService {
 
     private void parar() {
         activo = false;
+        cortafuegos = false;
         if (hilos != null) hilos.shutdownNow();
         try {
             if (tunel != null) tunel.close();

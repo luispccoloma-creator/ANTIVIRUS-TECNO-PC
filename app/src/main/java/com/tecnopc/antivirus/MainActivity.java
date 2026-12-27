@@ -53,16 +53,20 @@ public class MainActivity extends Activity {
                 } else if (nombre.equals("Antivirus")) {
                     motor.escanear();
                 } else if (nombre.equals("DNS")) {
-                    cambiarDns((Button) v);
+                    cambiarDns();
+                } else if (nombre.equals("Firewall")) {
+                    elegirApps();
                 } else {
                     Toast.makeText(this, nombre + ": próximamente", Toast.LENGTH_SHORT).show();
                 }
             });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
             p.setMargins(dp(3), 0, dp(3), 0);
-            if (nombre.equals("DNS") && DnsSeguro.activo) b.setText("DNS ✓");
+            if (nombre.equals("DNS")) botonDns = b;
+            if (nombre.equals("Firewall")) botonFirewall = b;
             barra.addView(b, p);
         }
+        pintar(DnsSeguro.activo, DnsSeguro.cortafuegos);
         raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
         FrameLayout marco = new FrameLayout(this);
         marco.setBackgroundColor(Color.rgb(3, 10, 5));
@@ -72,32 +76,85 @@ public class MainActivity extends Activity {
     }
 
     private Button botonDns;
+    private Button botonFirewall;
+    private String pendiente;
 
-    private void cambiarDns(Button b) {
-        botonDns = b;
+    private void pintar(boolean dns, boolean firewall) {
+        botonDns.setText(dns ? "DNS ✓" : "DNS");
+        botonFirewall.setText(firewall ? "Firewall ✓" : "Firewall");
+    }
+
+    private void cambiarDns() {
         if (DnsSeguro.activo) {
-            startService(new android.content.Intent(this, DnsSeguro.class).setAction("PARAR"));
-            b.setText("DNS");
-            Toast.makeText(this, "DNS seguro desactivado", Toast.LENGTH_SHORT).show();
-            return;
+            apagar();
+        } else {
+            pedirVpn("DNS");
         }
+    }
+
+    private void apagar() {
+        startService(new android.content.Intent(this, DnsSeguro.class).setAction("PARAR"));
+        pintar(false, false);
+        Toast.makeText(this, "Protección de red desactivada", Toast.LENGTH_SHORT).show();
+    }
+
+    private void pedirVpn(String modo) {
+        pendiente = modo;
         android.content.Intent permiso = android.net.VpnService.prepare(this);
         if (permiso != null) {
             startActivityForResult(permiso, 1);
         } else {
-            encenderDns();
+            encender();
         }
     }
 
     @Override
     protected void onActivityResult(int codigo, int resultado, android.content.Intent datos) {
-        if (codigo == 1 && resultado == RESULT_OK) encenderDns();
+        if (codigo == 1 && resultado == RESULT_OK) encender();
     }
 
-    private void encenderDns() {
-        startService(new android.content.Intent(this, DnsSeguro.class));
-        if (botonDns != null) botonDns.setText("DNS ✓");
-        Toast.makeText(this, "DNS seguro activado", Toast.LENGTH_SHORT).show();
+    private void encender() {
+        if (pendiente == null) return;
+        startService(new android.content.Intent(this, DnsSeguro.class).setAction(pendiente));
+        boolean dns = pendiente.equals("DNS");
+        pintar(dns, !dns);
+        Toast.makeText(this, dns ? "DNS seguro activado" : "Firewall activado",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void elegirApps() {
+        android.content.pm.PackageManager pm = getPackageManager();
+        java.util.TreeMap<String, String> apps = new java.util.TreeMap<>();
+        for (android.content.pm.ApplicationInfo a : pm.getInstalledApplications(0)) {
+            if ((a.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                    || a.packageName.equals(getPackageName())) continue;
+            apps.put(a.loadLabel(pm) + "\n" + a.packageName, a.packageName);
+        }
+        String[] nombres = apps.keySet().toArray(new String[0]);
+        String[] paquetes = apps.values().toArray(new String[0]);
+        android.content.SharedPreferences datos = getSharedPreferences("vpn", MODE_PRIVATE);
+        java.util.Set<String> elegidas = new java.util.HashSet<>(
+                datos.getStringSet("bloqueadas", new java.util.HashSet<String>()));
+        boolean[] marcas = new boolean[paquetes.length];
+        for (int i = 0; i < paquetes.length; i++) marcas[i] = elegidas.contains(paquetes[i]);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Marca las apps SIN Internet")
+                .setMultiChoiceItems(nombres, marcas, (d, i, si) -> {
+                    if (si) elegidas.add(paquetes[i]); else elegidas.remove(paquetes[i]);
+                })
+                .setPositiveButton("Activar", (d, w) -> {
+                    datos.edit().putStringSet("bloqueadas", elegidas).apply();
+                    if (!elegidas.isEmpty()) {
+                        pedirVpn("FIREWALL");
+                    } else if (DnsSeguro.cortafuegos) {
+                        apagar();
+                    }
+                })
+                .setNeutralButton("Apagar", (d, w) -> {
+                    if (DnsSeguro.cortafuegos) apagar();
+                })
+                .setNegativeButton("Cerrar", null)
+                .show();
     }
 
     private LinearLayout columna() {
