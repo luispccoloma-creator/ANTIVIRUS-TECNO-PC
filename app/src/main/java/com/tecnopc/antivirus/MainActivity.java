@@ -42,14 +42,20 @@ public class MainActivity extends Activity {
         motor = new Motor(this, escanear, avance, anillo);
         escanear.setOnClickListener(v -> motor.escanear());
 
-        LinearLayout barra = new LinearLayout(this);
-        for (String nombre : new String[]{"Dark web", "Firewall", "DNS", "Actualizar"}) {
+        LinearLayout barra = columna();
+        LinearLayout arriba = new LinearLayout(this);
+        LinearLayout abajo = new LinearLayout(this);
+        barra.addView(arriba, new LinearLayout.LayoutParams(-1, -2));
+        barra.addView(abajo, new LinearLayout.LayoutParams(-1, -2));
+        for (String nombre : new String[]{"Antivirus", "Firewall", "DNS", "Dark web", "Actualizar"}) {
             Button b = boton(nombre, 11, dp(10));
             b.setAllCaps(false);
             b.setPadding(0, 0, 0, 0);
             b.setOnClickListener(v -> {
                 if (nombre.equals("Actualizar")) {
                     actualizador.buscar();
+                } else if (nombre.equals("Antivirus")) {
+                    motor.escanear();
                 } else if (nombre.equals("Dark web")) {
                     abrirTor();
                 } else if (nombre.equals("DNS")) {
@@ -61,10 +67,10 @@ public class MainActivity extends Activity {
                 }
             });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
-            p.setMargins(dp(3), 0, dp(3), 0);
+            p.setMargins(dp(3), dp(6), dp(3), 0);
             if (nombre.equals("DNS")) botonDns = b;
             if (nombre.equals("Firewall")) botonFirewall = b;
-            barra.addView(b, p);
+            (arriba.getChildCount() < 3 ? arriba : abajo).addView(b, p);
         }
         pintar(DnsSeguro.activo, DnsSeguro.cortafuegos);
         raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
