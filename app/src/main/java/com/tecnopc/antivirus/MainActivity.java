@@ -19,8 +19,7 @@ public class MainActivity extends Activity {
         actualizador = new Actualizador(this);
         LinearLayout raiz = columna();
         raiz.setBackgroundColor(Color.rgb(3, 10, 5));
-        raiz.setFitsSystemWindows(true);
-        raiz.setPadding(dp(12), dp(20), dp(12), dp(12));
+        raiz.setPadding(dp(12), dp(36), dp(12), dp(12));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.icono);
@@ -31,11 +30,16 @@ public class MainActivity extends Activity {
         centro.setGravity(Gravity.CENTER);
         Button escanear = boton("ESCANEAR\nMÓVIL", 22, dp(100));
         TextView avance = texto("Listo para escanear", 14);
-        centro.addView(escanear, new LinearLayout.LayoutParams(dp(200), dp(200)));
+        Anillo anillo = new Anillo(this);
+        anillo.setVisibility(android.view.View.INVISIBLE);
+        FrameLayout circulo = new FrameLayout(this);
+        circulo.addView(anillo, new FrameLayout.LayoutParams(dp(224), dp(224)));
+        circulo.addView(escanear, new FrameLayout.LayoutParams(dp(200), dp(200), Gravity.CENTER));
+        centro.addView(circulo, new LinearLayout.LayoutParams(dp(224), dp(224)));
         centro.addView(avance);
         raiz.addView(centro, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        motor = new Motor(this, escanear, avance);
+        motor = new Motor(this, escanear, avance, anillo);
         escanear.setOnClickListener(v -> motor.escanear());
 
         LinearLayout barra = new LinearLayout(this);
@@ -57,7 +61,11 @@ public class MainActivity extends Activity {
             barra.addView(b, p);
         }
         raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
-        setContentView(raiz);
+        FrameLayout marco = new FrameLayout(this);
+        marco.setBackgroundColor(Color.rgb(3, 10, 5));
+        marco.setFitsSystemWindows(true);
+        marco.addView(raiz);
+        setContentView(marco);
     }
 
     private LinearLayout columna() {

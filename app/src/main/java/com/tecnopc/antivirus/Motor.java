@@ -20,7 +20,10 @@ class Motor {
     private final Button boton;
     private final TextView avance;
 
-    Motor(Activity app, Button boton, TextView avance) {
+    private final android.view.View anillo;
+
+    Motor(Activity app, Button boton, TextView avance, android.view.View anillo) {
+        this.anillo = anillo;
         this.app = app;
         this.boton = boton;
         this.avance = avance;
@@ -29,6 +32,7 @@ class Motor {
     void escanear() {
         if (!boton.isEnabled()) return;
         boton.setEnabled(false);
+        anillo.setVisibility(android.view.View.VISIBLE);
         new Thread(() -> {
             Set<String> firmas = descargarFirmas();
             PackageManager pm = app.getPackageManager();
@@ -71,6 +75,7 @@ class Motor {
 
     private void mostrar(String resumen, List<String> nombres, List<String> paquetes) {
         boton.setEnabled(true);
+        anillo.setVisibility(android.view.View.INVISIBLE);
         avance.setText(resumen);
         if (paquetes.isEmpty() || app.isFinishing()) return;
         new AlertDialog.Builder(app)

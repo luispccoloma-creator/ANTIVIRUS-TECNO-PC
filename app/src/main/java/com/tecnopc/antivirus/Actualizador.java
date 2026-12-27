@@ -16,6 +16,7 @@ class Actualizador {
     private static final String REPO = "luispccoloma-creator/ANTIVIRUS-TECNO-PC";
     private static final String ACCION = "com.tecnopc.antivirus.INSTALAR";
     private final Activity app;
+    private int tamano;
 
     private final BroadcastReceiver receptor = new BroadcastReceiver() {
         @Override
@@ -52,6 +53,7 @@ class Actualizador {
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         if (c.getResponseCode() != 200) throw new IOException("Error " + c.getResponseCode());
+        tamano = c.getContentLength();
         return c.getInputStream();
     }
 
@@ -60,7 +62,7 @@ class Actualizador {
         new Thread(() -> {
             try (InputStream in = abrir("https://api.github.com/repos/" + REPO + "/releases/latest")) {
                 ByteArrayOutputStream texto = new ByteArrayOutputStream();
-                copiar(in, texto);
+                copiar(in, texto, null, null);
                 String etiqueta = new JSONObject(texto.toString("UTF-8")).getString("tag_name");
                 int nueva = Integer.parseInt(etiqueta.replace("v", ""));
                 int actual = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionCode;
@@ -81,7 +83,20 @@ class Actualizador {
     }
 
     private void instalar() {
-        avisar("Descargando...");
+        android.widget.LinearLayout caja = new android.widget.LinearLayout(app);
+        caja.setOrientation(android.widget.LinearLayout.VERTICAL);
+        caja.setPadding(60, 30, 60, 30);
+        android.widget.ProgressBar barra = new android.widget.ProgressBar(
+                app, null, android.R.attr.progressBarStyleHorizontal);
+        android.widget.TextView porciento = new android.widget.TextView(app);
+        porciento.setText("0 %");
+        caja.addView(barra);
+        caja.addView(porciento);
+        AlertDialog ventana = new AlertDialog.Builder(app)
+                .setTitle("Descargando actualización")
+                .setView(caja)
+                .setCancelable(false)
+                .show();
         new Thread(() -> {
             try {
                 PackageInstaller instalador = app.getPackageManager().getPackageInstaller();
@@ -91,7 +106,7 @@ class Actualizador {
                     try (InputStream in = abrir("https://github.com/" + REPO
                                  + "/releases/latest/download/antivirus-tecno-pc.apk");
                          OutputStream out = sesion.openWrite("app.apk", 0, -1)) {
-                        copiar(in, out);
+                        copiar(in, out, barra, porciento);
                         sesion.fsync(out);
                     }
                     int banderas = PendingIntent.FLAG_UPDATE_CURRENT;
@@ -99,16 +114,32 @@ class Actualizador {
                     PendingIntent aviso = PendingIntent.getBroadcast(app, id,
                             new Intent(ACCION).setPackage(app.getPackageName()), banderas);
                     sesion.commit(aviso.getIntentSender());
+                    app.runOnUiThread(ventana::dismiss);
                 }
             } catch (Exception e) {
+                app.runOnUiThread(ventana::dismiss);
                 avisar("Falló la descarga. Intenta otra vez.");
             }
         }).start();
     }
 
-    private static void copiar(InputStream in, OutputStream out) throws IOException {
+    private void copiar(InputStream in, OutputStream out, android.widget.ProgressBar barra,
+                        android.widget.TextView porciento) throws IOException {
+        long leido = 0;
+        int anterior = 0;
         byte[] bloque = new byte[65536];
         int n;
-        while ((n = in.read(bloque)) != -1) out.write(bloque, 0, n);
+        while ((n = in.read(bloque)) != -1) {
+            out.write(bloque, 0, n);
+            leido += n;
+            if (barra != null && tamano > 0) {
+                int avance = (int) (leido * 100 / tamano);
+                if (avance != anterior) {
+                    anterior = avance;
+                    barra.setProgress(avance);
+                    app.runOnUiThread(() -> porciento.setText(barra.getProgress() + " %"));
+                }
+            }
+        }
     }
 }
