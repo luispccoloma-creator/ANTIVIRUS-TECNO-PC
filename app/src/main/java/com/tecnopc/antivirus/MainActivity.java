@@ -52,12 +52,15 @@ public class MainActivity extends Activity {
                     actualizador.buscar();
                 } else if (nombre.equals("Antivirus")) {
                     motor.escanear();
+                } else if (nombre.equals("DNS")) {
+                    cambiarDns((Button) v);
                 } else {
                     Toast.makeText(this, nombre + ": próximamente", Toast.LENGTH_SHORT).show();
                 }
             });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(44), 1);
             p.setMargins(dp(3), 0, dp(3), 0);
+            if (nombre.equals("DNS") && DnsSeguro.activo) b.setText("DNS ✓");
             barra.addView(b, p);
         }
         raiz.addView(barra, new LinearLayout.LayoutParams(-1, -2));
@@ -66,6 +69,35 @@ public class MainActivity extends Activity {
         marco.setFitsSystemWindows(true);
         marco.addView(raiz);
         setContentView(marco);
+    }
+
+    private Button botonDns;
+
+    private void cambiarDns(Button b) {
+        botonDns = b;
+        if (DnsSeguro.activo) {
+            startService(new android.content.Intent(this, DnsSeguro.class).setAction("PARAR"));
+            b.setText("DNS");
+            Toast.makeText(this, "DNS seguro desactivado", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.content.Intent permiso = android.net.VpnService.prepare(this);
+        if (permiso != null) {
+            startActivityForResult(permiso, 1);
+        } else {
+            encenderDns();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int codigo, int resultado, android.content.Intent datos) {
+        if (codigo == 1 && resultado == RESULT_OK) encenderDns();
+    }
+
+    private void encenderDns() {
+        startService(new android.content.Intent(this, DnsSeguro.class));
+        if (botonDns != null) botonDns.setText("DNS ✓");
+        Toast.makeText(this, "DNS seguro activado", Toast.LENGTH_SHORT).show();
     }
 
     private LinearLayout columna() {
